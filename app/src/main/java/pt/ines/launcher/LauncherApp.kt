@@ -137,7 +137,7 @@ fun LauncherApp(repo: AppRepo, resumeTick: Int, homeTick: Int) {
 
 /* ======================= Ecrã inicial ======================= */
 
-private data class Status(val now: Calendar, val online: Boolean, val bt: Boolean, val ip: String?)
+private data class Status(val now: Calendar, val online: Boolean, val bt: Boolean)
 
 private val dateFmt = SimpleDateFormat("EEE, d MMM", Locale("pt", "PT"))
 private val timeFmt = SimpleDateFormat("HH:mm", Locale("pt", "PT"))
@@ -163,13 +163,15 @@ private fun HomeScreen(
 ) {
     BackHandler { /* o launcher não fecha */ }
 
-    fun readStatus() = Status(Calendar.getInstance(), repo.isOnline(), repo.isBluetoothOn(), repo.ipAddress())
+    fun readStatus() = Status(Calendar.getInstance(), repo.isOnline(), repo.isBluetoothOn())
     val status by produceState(readStatus()) {
         while (true) {
             delay(15_000)
             value = readStatus()
         }
     }
+
+    val media = remember { MediaRepo(repo.context) }
 
     /* ---- ser a app inicial: o botão só existe enquanto não o formos ---- */
     var isDefault by remember { mutableStateOf(repo.isDefaultHome()) }
@@ -252,6 +254,7 @@ private fun HomeScreen(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                WeatherChip()
                 LineIcon(Ic.BT, 20.dp, Ink, Modifier.alpha(if (status.bt) 1f else 0.3f))
                 LineIcon(Ic.WIFI, 22.dp, Ink, Modifier.alpha(if (status.online) 1f else 0.3f))
                 BasicText(dateFmt.format(status.now.time).replace(".", ""), style = textStyle(16, 400, InkSoft))
@@ -275,6 +278,9 @@ private fun HomeScreen(
             ),
             maxLines = 1,
         )
+
+        Spacer(Modifier.height(28.dp))
+        NowPlayingWidget(media, resumeTick, tint, openApp = { repo.launch(it) })
 
         Spacer(Modifier.weight(1f))
 
@@ -317,8 +323,6 @@ private fun HomeScreen(
             }
             val canOpen = sel == TODAS || slots.getOrNull(sel) != null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("v${BuildConfig.VERSION_NAME}" + (status.ip?.let { "  ·  IP $it" } ?: ""), style = textStyle(13, 500, InkMuted.copy(alpha = 0.75f)))
-                Spacer(Modifier.size(6.dp))
                 Box(Modifier.size(32.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
                     BasicText("OK", style = textStyle(12, 700, Night))
                 }

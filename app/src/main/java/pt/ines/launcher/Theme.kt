@@ -91,6 +91,15 @@ object Ic {
     const val SLIDERS = "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"
     const val IMAGE = "M3 5h18v14H3z M3 15l5-5 4 4 3-3 6 6"
     const val HOME = "M3 11l9-8 9 8 M5 9.5V21h14V9.5 M10 21v-6h4v6"
+    const val SUN = "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z M12 1v2 M12 21v2 M4.2 4.2l1.4 1.4 M18.4 18.4l1.4 1.4 M1 12h2 M21 12h2 M4.2 19.8l1.4-1.4 M18.4 5.6l1.4-1.4"
+    const val MOON = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"
+    const val CLOUD = "M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"
+    const val RAIN = "M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3 M8 19v2 M8 13v2 M16 19v2 M16 13v2 M12 21v2 M12 15v2"
+    const val SNOW = "M20 17.6A5 5 0 0 0 18 8h-1.3A8 8 0 1 0 4 16.3 M8 16h.01 M8 20h.01 M12 18h.01 M12 22h.01 M16 16h.01 M16 20h.01"
+    const val STORM = "M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15 M13 11l-4 6h6l-4 6"
+    const val PAUSE = "M6 4h4v16H6z M14 4h4v16h-4z"
+    const val PREV = "M19 20L9 12l10-8v16z M5 19V5"
+    const val NEXT = "M5 4l10 8-10 8V4z M19 5v14"
     const val RESET = "M3 12a9 9 0 1 0 3-6.7 M3 4v5h5"
 }
 

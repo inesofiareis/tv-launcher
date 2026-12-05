@@ -19,7 +19,6 @@ import android.util.DisplayMetrics
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
-import java.net.Inet4Address
 
 data class AppInfo(val pkg: String, val label: String, val icon: ImageBitmap)
 
@@ -49,6 +48,7 @@ enum class QuickAction(val label: String, val icon: String) {
 val Fundos = listOf("Aurora", "Anéis", "Lua")
 
 class AppRepo(private val ctx: Context) {
+    val context: Context get() = ctx
     private val pm: PackageManager = ctx.packageManager
     private val prefs = ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE)
 
@@ -188,15 +188,6 @@ class AppRepo(private val ctx: Context) {
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
-
-    /** Endereço IP do projetor na rede (útil para o ADB). */
-    fun ipAddress(): String? = runCatching {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java)
-        cm.getLinkProperties(cm.activeNetwork)?.linkAddresses
-            ?.map { it.address }
-            ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
-            ?.hostAddress
-    }.getOrNull()
 
     fun isBluetoothOn(): Boolean = try {
         ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
