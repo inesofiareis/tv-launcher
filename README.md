@@ -12,6 +12,8 @@ Ecrã inicial personalizado para o projetor Magcubic HY450MAX (Android 14)
 - Atalhos: HDMI, USB, Bluetooth, Imagem, Definições.
 - **Manter OK carregado** numa app ou num atalho permite escolher outra app para esse lugar. Se o teu comando tiver a tecla Menu, também funciona.
 - Wi-Fi e Bluetooth no canto ficam mais apagados quando estão desligados.
+- **Tornar app inicial:** na primeira vez que abres o launcher, o Android pergunta se o queres como app inicial. Enquanto não for, há um botão "Tornar app inicial" na barra de cima, que desaparece sozinho quando ficar definido.
+- No canto de baixo aparecem a versão e o IP do projetor (útil para o ADB).
 
 ```bash
 # 1. Ativa a depuração: Definições → Sobre → carrega 7x em "Versão" → Opções de programador → Depuração USB/ADB

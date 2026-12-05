@@ -1,5 +1,6 @@
 package pt.ines.launcher
 
+import android.app.role.RoleManager
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -12,11 +13,13 @@ import android.media.tv.TvInputManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.util.DisplayMetrics
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import java.net.Inet4Address
 
 data class AppInfo(val pkg: String, val label: String, val icon: ImageBitmap)
 
@@ -59,6 +62,39 @@ class AppRepo(private val ctx: Context) {
 
     fun actionOverride(a: QuickAction): String? = prefs.getString("qa_${a.name}", null)
     fun setAction(a: QuickAction, pkg: String?) = prefs.edit().apply { if (pkg == null) remove("qa_${a.name}") else putString("qa_${a.name}", pkg) }.apply()
+
+    /** Se já mostrámos uma vez o pedido automático para ser a app inicial. */
+    var askedHome: Boolean
+        get() = prefs.getBoolean("asked_home", false)
+        set(v) = prefs.edit().putBoolean("asked_home", v).apply()
+
+    /* ---------- App inicial (predefinida) ---------- */
+    private fun roleManager(): RoleManager? =
+        if (Build.VERSION.SDK_INT >= 29) runCatching { ctx.getSystemService(RoleManager::class.java) }.getOrNull() else null
+
+    /** True se o Launcher Cinema já é a app que abre com o botão Home. */
+    fun isDefaultHome(): Boolean = runCatching {
+        val rm = roleManager()
+        if (Build.VERSION.SDK_INT >= 29 && rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+            return@runCatching true
+        }
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
+    }.getOrDefault(false)
+
+    /** A janela oficial do Android "Definir como app inicial?" (Android 10 ou mais recente). */
+    fun homeRoleIntent(): Intent? = runCatching {
+        val rm = roleManager()
+        if (Build.VERSION.SDK_INT >= 29 && rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
+        } else null
+    }.getOrNull()
+
+    /** Plano B: abrir o ecrã das definições onde se escolhe a app inicial. */
+    fun openHomeSettings(): Boolean =
+        start(Intent(Settings.ACTION_HOME_SETTINGS)) ||
+            start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) ||
+            start(Intent(Settings.ACTION_SETTINGS))
 
     /* ---------- Apps instaladas ---------- */
     fun loadAll(): List<AppInfo> {
@@ -152,6 +188,15 @@ class AppRepo(private val ctx: Context) {
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
+
+    /** Endereço IP do projetor na rede (útil para o ADB). */
+    fun ipAddress(): String? = runCatching {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        cm.getLinkProperties(cm.activeNetwork)?.linkAddresses
+            ?.map { it.address }
+            ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+            ?.hostAddress
+    }.getOrNull()
 
     fun isBluetoothOn(): Boolean = try {
         ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true

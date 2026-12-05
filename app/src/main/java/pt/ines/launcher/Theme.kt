@@ -90,6 +90,7 @@ object Ic {
     const val KEYSTONE = "M5 6l14-2v16L5 18z"
     const val SLIDERS = "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"
     const val IMAGE = "M3 5h18v14H3z M3 15l5-5 4 4 3-3 6 6"
+    const val HOME = "M3 11l9-8 9 8 M5 9.5V21h14V9.5 M10 21v-6h4v6"
     const val RESET = "M3 12a9 9 0 1 0 3-6.7 M3 4v5h5"
 }
 

@@ -1,6 +1,9 @@
 package pt.ines.launcher
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -102,6 +106,7 @@ fun LauncherApp(repo: AppRepo, resumeTick: Int, homeTick: Int) {
                     repo.fundo = next
                 },
                 homeTick = homeTick,
+                resumeTick = resumeTick,
                 open = { screen = it },
             )
             is Screen.AllApps -> AllAppsScreen(
@@ -132,7 +137,7 @@ fun LauncherApp(repo: AppRepo, resumeTick: Int, homeTick: Int) {
 
 /* ======================= Ecrã inicial ======================= */
 
-private data class Status(val now: Calendar, val online: Boolean, val bt: Boolean)
+private data class Status(val now: Calendar, val online: Boolean, val bt: Boolean, val ip: String?)
 
 private val dateFmt = SimpleDateFormat("EEE, d MMM", Locale("pt", "PT"))
 private val timeFmt = SimpleDateFormat("HH:mm", Locale("pt", "PT"))
@@ -153,14 +158,43 @@ private fun HomeScreen(
     fundo: String,
     onFundo: () -> Unit,
     homeTick: Int,
+    resumeTick: Int,
     open: (Screen) -> Unit,
 ) {
     BackHandler { /* o launcher não fecha */ }
 
-    val status by produceState(Status(Calendar.getInstance(), repo.isOnline(), repo.isBluetoothOn())) {
+    fun readStatus() = Status(Calendar.getInstance(), repo.isOnline(), repo.isBluetoothOn(), repo.ipAddress())
+    val status by produceState(readStatus()) {
         while (true) {
             delay(15_000)
-            value = Status(Calendar.getInstance(), repo.isOnline(), repo.isBluetoothOn())
+            value = readStatus()
+        }
+    }
+
+    /* ---- ser a app inicial: o botão só existe enquanto não o formos ---- */
+    var isDefault by remember { mutableStateOf(repo.isDefaultHome()) }
+    LaunchedEffect(resumeTick) { isDefault = repo.isDefaultHome() }
+    var askedAt by remember { mutableLongStateOf(0L) }
+    var fallbackOnFail by remember { mutableStateOf(false) }
+    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        isDefault = repo.isDefaultHome()
+        // Se a janela do sistema fechou logo (o fabricante bloqueia-a), abre as definições.
+        val blocked = SystemClock.elapsedRealtime() - askedAt < 500
+        if (!isDefault && blocked && fallbackOnFail) repo.openHomeSettings()
+    }
+    fun askToBeDefault(fallback: Boolean) {
+        val intent = repo.homeRoleIntent()
+        fallbackOnFail = fallback
+        askedAt = SystemClock.elapsedRealtime()
+        val launched = intent != null && runCatching { roleRequest.launch(intent) }.isSuccess
+        if (!launched && fallback) repo.openHomeSettings()
+    }
+    // Na primeira vez que o launcher abre, pede logo (só uma vez; depois fica o botão).
+    LaunchedEffect(Unit) {
+        if (!isDefault && !repo.askedHome) {
+            repo.askedHome = true
+            delay(800)
+            askToBeDefault(fallback = false)
         }
     }
     val tint by animateColorAsState(Themes[sel].tint, label = "tint")
@@ -213,6 +247,9 @@ private fun HomeScreen(
                 Pill("Entradas", accent = tint, onClick = {
                     if (!repo.runAction(QuickAction.HDMI)) open(Screen.AllApps(Pick.Action(QuickAction.HDMI)))
                 })
+                if (!isDefault) {
+                    Pill("Tornar app inicial", Ic.HOME, accent = tint, onClick = { askToBeDefault(fallback = true) })
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 LineIcon(Ic.BT, 20.dp, Ink, Modifier.alpha(if (status.bt) 1f else 0.3f))
@@ -280,7 +317,7 @@ private fun HomeScreen(
             }
             val canOpen = sel == TODAS || slots.getOrNull(sel) != null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("v${BuildConfig.VERSION_NAME}", style = textStyle(12, 500, InkMuted.copy(alpha = 0.5f)))
+                BasicText("v${BuildConfig.VERSION_NAME}" + (status.ip?.let { "  ·  IP $it" } ?: ""), style = textStyle(13, 500, InkMuted.copy(alpha = 0.75f)))
                 Spacer(Modifier.size(6.dp))
                 Box(Modifier.size(32.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
                     BasicText("OK", style = textStyle(12, 700, Night))
