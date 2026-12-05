@@ -22,21 +22,6 @@ adb shell cmd package set-home-activity pt.ines.launcher/.MainActivity
 
 Se o launcher da Magcubic continuar a aparecer depois de reiniciar, descobre o nome dele e desativa-o. Desativar não é desinstalar, por isso dá sempre para voltar atrás.
 
-```bash
-adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME
-# aparece algo como com.xxx.launcher — desativa esse (NÃO o pt.ines.launcher):
-adb shell pm disable-user --user 0 com.xxx.launcher
-
-# para voltar atrás:
-adb shell pm enable com.xxx.launcher
-```
-
-## 4. Primeiros acertos
-
-- **HDMI:** o launcher tenta abrir a entrada HDMI pelo sistema de TV do Android. Se no teu projetor abrir outra coisa, mantém OK carregado em HDMI e escolhe a app de "fonte de entrada" da Magcubic.
-- **USB e Imagem (keystone/foco):** funcionam da mesma forma. Mantém OK carregado e escolhe a app certa, que normalmente é o gestor de ficheiros e as definições de imagem da Magcubic.
-- **Wizards e Browser:** são encontrados pelo nome. Se escolher a app errada, mantém OK carregado e troca.
-
 ## Estrutura
 
 - `LauncherApp.kt`: ecrã inicial e ecrã "Todas as apps".
