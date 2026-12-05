@@ -1,6 +1,6 @@
 # Launcher Cinema — HY450MAX
 
-Ecrã inicial personalizado para o projetor Magcubic HY450MAX (Android 14), feito a partir do design "D · Cinema".
+Ecrã inicial personalizado para o projetor Magcubic HY450MAX (Android 14)
 
 ## O que faz
 
@@ -11,30 +11,6 @@ Ecrã inicial personalizado para o projetor Magcubic HY450MAX (Android 14), feit
 - Atalhos: HDMI, USB, Bluetooth, Imagem, Definições.
 - **Manter OK carregado** numa app ou num atalho permite escolher outra app para esse lugar. Se o teu comando tiver a tecla Menu, também funciona.
 - Wi-Fi e Bluetooth no canto ficam mais apagados quando estão desligados.
-
-## 1. Gerar o APK (sem instalar nada)
-
-1. Cria um repositório novo no GitHub (pode ser privado).
-2. Envia esta pasta para lá. Pelo site, usa "Add file → Upload files" e arrasta o conteúdo da pasta, incluindo `.github` e `gradle`.
-3. Abre o separador **Actions**. O workflow "Gerar APK" corre sozinho e demora cerca de 5 minutos.
-4. No fim, abre a execução e descarrega **LauncherCinema-apk** em "Artifacts". Vem em .zip, com o `app-release.apk` lá dentro.
-
-Em alternativa, abre a pasta no **Android Studio** e usa *Build → Build APK(s)*.
-
-## 2. Instalar no projetor
-
-- Copia o APK para uma pen e abre-o no projetor com o gestor de ficheiros, ou
-- usa o "Send Files to TV", ou
-- usa ADB: `adb connect IP_DO_PROJETOR` e depois `adb install app-release.apk`.
-
-O Android pode pedir para permitires "instalar apps desconhecidas" à app que estás a usar para instalar.
-
-## 3. Pôr como ecrã inicial
-
-Primeiro tenta pelas definições: **Definições → Apps → Apps predefinidas → App inicial → Launcher Cinema**.
-Também podes carregar no botão Home depois de instalar: se aparecer a pergunta "Que app inicial?", escolhe **Launcher Cinema** → **Sempre**.
-
-Se nada disto aparecer (alguns Magcubic escondem a opção), faz pelo ADB, a partir do PC:
 
 ```bash
 # 1. Ativa a depuração: Definições → Sobre → carrega 7x em "Versão" → Opções de programador → Depuração USB/ADB
