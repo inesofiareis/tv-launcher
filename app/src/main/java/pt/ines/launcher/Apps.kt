@@ -19,6 +19,9 @@ import androidx.core.graphics.drawable.toBitmap
 
 data class AppInfo(val pkg: String, val label: String, val icon: ImageBitmap)
 
+/** Imagens maiores para a pré-visualização: o banner de TV da app (se tiver) e o ícone em alta. */
+data class Preview(val banner: ImageBitmap?, val icon: ImageBitmap?)
+
 /** Um lugar na fila de apps do ecrã inicial. */
 data class SlotDef(val name: String, val icon: String, val candidates: List<String>, val labels: List<String>)
 
@@ -116,11 +119,29 @@ class AppRepo(private val ctx: Context) {
             QuickAction.USB -> USB_APPS.any { launch(it) }
             QuickAction.BLUETOOTH -> start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             QuickAction.IMAGEM -> start(Intent(Settings.ACTION_DISPLAY_SETTINGS)) || start(Intent(Settings.ACTION_SETTINGS))
-            QuickAction.DEFINICOES -> start(Intent(Settings.ACTION_SETTINGS))
+            QuickAction.DEFINICOES -> start(Intent(Settings.ACTION_SETTINGS)) || SETTINGS_APPS.any { launch(it) }
         }
     }
 
-    fun openSettings() = start(Intent(Settings.ACTION_SETTINGS))
+    /* ---------- Pré-visualizações (carregadas só para as apps da fila) ---------- */
+    private val previews = HashMap<String, Preview>()
+
+    fun preview(pkg: String): Preview = synchronized(previews) {
+        previews[pkg] ?: loadPreview(pkg).also { previews[pkg] = it }
+    }
+
+    private fun loadPreview(pkg: String): Preview {
+        val tv = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER).setPackage(pkg)
+        val banner = runCatching {
+            pm.queryIntentActivities(tv, 0).firstOrNull()?.activityInfo?.loadBanner(pm)
+                ?: pm.getApplicationBanner(pkg)
+        }.getOrNull()
+        val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
+        return Preview(
+            banner = runCatching { banner?.toBitmap(640, 360)?.asImageBitmap() }.getOrNull(),
+            icon = runCatching { icon?.toBitmap(256, 256)?.asImageBitmap() }.getOrNull(),
+        )
+    }
 
     private fun openHdmi(): Boolean {
         val tim = ctx.getSystemService(TvInputManager::class.java) ?: return false
@@ -153,6 +174,13 @@ class AppRepo(private val ctx: Context) {
             "com.estrongs.android.pop",
             "com.alphainventor.filemanager",
             "com.lonelycatgames.Xplore",
+        )
+
+        // Apps de definições, caso o pedido normal do Android não abra nada
+        private val SETTINGS_APPS = listOf(
+            "com.android.tv.settings",
+            "com.android.settings",
+            "com.google.android.tv.settings",
         )
     }
 }

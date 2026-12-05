@@ -1,7 +1,11 @@
 package pt.ines.launcher
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +37,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,6 +86,7 @@ fun LauncherApp(repo: AppRepo, resumeTick: Int, homeTick: Int) {
         when (val s = screen) {
             Screen.Home -> HomeScreen(
                 repo = repo,
+                all = all,
                 slots = slots,
                 sel = sel,
                 onSel = { sel = it },
@@ -132,6 +141,7 @@ private fun greeting(hour: Int) = when (hour) {
 @Composable
 private fun HomeScreen(
     repo: AppRepo,
+    all: List<AppInfo>,
     slots: List<AppInfo?>,
     sel: Int,
     onSel: (Int) -> Unit,
@@ -163,6 +173,31 @@ private fun HomeScreen(
         else -> Slots[i].name
     }
 
+    // Imagens das pré-visualizações, carregadas fora do ecrã principal para não o travar
+    val previews by produceState(emptyMap<String, Preview>(), slots) {
+        value = withContext(Dispatchers.IO) { slots.filterNotNull().associate { it.pkg to repo.preview(it.pkg) } }
+    }
+
+    fun runSettings() {
+        if (!repo.runAction(QuickAction.DEFINICOES)) open(Screen.AllApps(Pick.Action(QuickAction.DEFINICOES)))
+    }
+
+    Box(Modifier.fillMaxSize()) {
+    /* ---- pré-visualização da app em foco ---- */
+    Crossfade(
+        targetState = sel,
+        animationSpec = tween(260),
+        label = "preview",
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 116.dp, end = 64.dp),
+    ) { i ->
+        AppPreview(
+            index = i,
+            app = if (i < TODAS) slots[i] else null,
+            preview = if (i < TODAS) slots[i]?.let { previews[it.pkg] } else null,
+            all = all,
+        )
+    }
+
     Column(Modifier.fillMaxSize().padding(start = 64.dp, end = 64.dp, top = 40.dp, bottom = 44.dp)) {
 
         /* ---- barra de cima ---- */
@@ -173,7 +208,11 @@ private fun HomeScreen(
                 Pill("Entradas", accent = tint, onClick = {
                     if (!repo.runAction(QuickAction.HDMI)) open(Screen.AllApps(Pick.Action(QuickAction.HDMI)))
                 })
-                Pill("Definições", accent = tint, onClick = { repo.openSettings() })
+                Pill(
+                    "Definições", accent = tint,
+                    onClick = { runSettings() },
+                    onLong = { open(Screen.AllApps(Pick.Action(QuickAction.DEFINICOES))) },
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 LineIcon(Ic.BT, 20.dp, Ink, Modifier.alpha(if (status.bt) 1f else 0.3f))
@@ -247,6 +286,63 @@ private fun HomeScreen(
                 BasicText(if (canOpen) "Abrir ${nameOf(sel)}" else "Escolher app", style = textStyle(15, 500, InkMuted))
             }
         }
+    }
+    }
+}
+
+/* ======================= Pré-visualização ======================= */
+
+private val PreviewW = 448.dp
+private val PreviewH = 252.dp
+
+/**
+ * Cartão grande, no canto direito, com o aspeto da app em foco:
+ * o banner de TV da app (a imagem que o Android TV usa para a apresentar) ou,
+ * se ela não tiver, o ícone em grande sobre as cores dela.
+ */
+@Composable
+private fun AppPreview(index: Int, app: AppInfo?, preview: Preview?, all: List<AppInfo>) {
+    val theme = Themes[index]
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier
+            .size(PreviewW, PreviewH)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(theme.card, theme.bg)))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            index == TODAS -> Mosaic(all)
+            preview?.banner != null -> Image(preview.banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            app != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val icon = preview?.icon ?: app.icon
+                Image(icon, null, Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)))
+                Spacer(Modifier.height(16.dp))
+                BasicText(app.label, style = textStyle(22, 600, Color.White), maxLines = 1)
+            }
+            else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                LineIcon(Slots[index].icon, 64.dp, Color.White.copy(alpha = 0.8f))
+                Spacer(Modifier.height(16.dp))
+                BasicText("${Slots[index].name} não está instalado", style = textStyle(18, 600, Color.White))
+                Spacer(Modifier.height(6.dp))
+                BasicText("Carrega OK para escolher outra app", style = textStyle(15, 400, InkSoft))
+            }
+        }
+    }
+}
+
+/** Para "Todas": uma grelha com os ícones das primeiras apps instaladas. */
+@Composable
+private fun Mosaic(all: List<AppInfo>) {
+    val icons = all.take(10)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        for (row in icons.chunked(5)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                for (a in row) Image(a.icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
+            }
+        }
+        BasicText("${all.size} apps instaladas", style = textStyle(15, 500, InkSoft))
     }
 }
 

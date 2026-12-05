@@ -5,7 +5,8 @@ Ecrã inicial personalizado para o projetor Magcubic HY450MAX (Android 14)
 ## O que faz
 
 - Fila de apps: YouTube, Stremio, Spotify, Wizards, Google Play, Browser e Todas.
-- Cada app tem a sua preview: o fundo muda de cor e de cena quando o foco passa para ela.
+- Cada app tem a sua preview: o fundo muda de cor e de cena quando o foco passa para ela, e aparece à direita um cartão grande com o banner de TV da app (ou o ícone em grande, se ela não tiver banner).
+- Com rato ou air mouse, basta passar por cima de uma app para lhe dar o foco.
 - Três fundos (Aurora, Anéis, Lua). O botão "Fundo" alterna entre eles e a escolha fica guardada.
 - Saudação automática: Bom dia (6h–13h), Boa tarde (13h–20h), Boa noite.
 - Atalhos: HDMI, USB, Bluetooth, Imagem, Definições.
