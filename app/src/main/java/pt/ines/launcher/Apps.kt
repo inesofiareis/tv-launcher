@@ -13,14 +13,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.Settings
+import android.util.DisplayMetrics
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
 data class AppInfo(val pkg: String, val label: String, val icon: ImageBitmap)
-
-/** Imagens maiores para a pré-visualização: o banner de TV da app (se tiver) e o ícone em alta. */
-data class Preview(val banner: ImageBitmap?, val icon: ImageBitmap?)
 
 /** Um lugar na fila de apps do ecrã inicial. */
 data class SlotDef(val name: String, val icon: String, val candidates: List<String>, val labels: List<String>)
@@ -123,25 +121,21 @@ class AppRepo(private val ctx: Context) {
         }
     }
 
-    /* ---------- Pré-visualizações (carregadas só para as apps da fila) ---------- */
-    private val previews = HashMap<String, Preview>()
+    /* ---------- Ícones em alta resolução (só para as apps da fila) ---------- */
+    private val bigIcons = HashMap<String, ImageBitmap?>()
 
-    fun preview(pkg: String): Preview = synchronized(previews) {
-        previews[pkg] ?: loadPreview(pkg).also { previews[pkg] = it }
+    fun bigIcon(pkg: String): ImageBitmap? = synchronized(bigIcons) {
+        if (pkg in bigIcons) bigIcons[pkg] else loadBigIcon(pkg).also { bigIcons[pkg] = it }
     }
 
-    private fun loadPreview(pkg: String): Preview {
-        val tv = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER).setPackage(pkg)
-        val banner = runCatching {
-            pm.queryIntentActivities(tv, 0).firstOrNull()?.activityInfo?.loadBanner(pm)
-                ?: pm.getApplicationBanner(pkg)
-        }.getOrNull()
-        val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
-        return Preview(
-            banner = runCatching { banner?.toBitmap(640, 360)?.asImageBitmap() }.getOrNull(),
-            icon = runCatching { icon?.toBitmap(256, 256)?.asImageBitmap() }.getOrNull(),
-        )
-    }
+    /** Pede à app o ícone na densidade mais alta que ela tiver, para ficar nítido em grande. */
+    private fun loadBigIcon(pkg: String): ImageBitmap? = runCatching {
+        val ai = pm.getApplicationInfo(pkg, 0)
+        val hi = if (ai.icon != 0) runCatching {
+            pm.getResourcesForApplication(ai).getDrawableForDensity(ai.icon, DisplayMetrics.DENSITY_XXXHIGH, null)
+        }.getOrNull() else null
+        (hi ?: pm.getApplicationIcon(ai)).toBitmap(384, 384).asImageBitmap()
+    }.getOrNull()
 
     private fun openHdmi(): Boolean {
         val tim = ctx.getSystemService(TvInputManager::class.java) ?: return false

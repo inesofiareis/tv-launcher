@@ -1,11 +1,17 @@
 package pt.ines.launcher
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,8 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -173,24 +178,28 @@ private fun HomeScreen(
         else -> Slots[i].name
     }
 
-    // Imagens das pré-visualizações, carregadas fora do ecrã principal para não o travar
-    val previews by produceState(emptyMap<String, Preview>(), slots) {
-        value = withContext(Dispatchers.IO) { slots.filterNotNull().associate { it.pkg to repo.preview(it.pkg) } }
+    // Ícones grandes, carregados fora do ecrã principal para não o travar
+    val bigIcons by produceState(emptyMap<String, ImageBitmap?>(), slots) {
+        value = withContext(Dispatchers.IO) { slots.filterNotNull().associate { it.pkg to repo.bigIcon(it.pkg) } }
     }
 
     Box(Modifier.fillMaxSize()) {
-    /* ---- pré-visualização da app em foco ---- */
-    Crossfade(
+    /* ---- ícone da app em foco, no ponto central do fundo ---- */
+    val c = HeroCenter[fundo] ?: HeroCenter.getValue("Aurora")
+    AnimatedContent(
         targetState = sel,
-        animationSpec = tween(260),
-        label = "preview",
-        modifier = Modifier.align(Alignment.TopEnd).padding(top = 116.dp, end = 64.dp),
+        transitionSpec = {
+            (fadeIn(tween(280)) + scaleIn(tween(280), initialScale = 0.88f)) togetherWith fadeOut(tween(160))
+        },
+        contentAlignment = Alignment.Center,
+        label = "hero",
+        modifier = Modifier.offset((c.x - HeroBox / 2).dp, (c.y - HeroBox / 2).dp).size(HeroBox.dp),
     ) { i ->
-        AppPreview(
-            index = i,
-            app = if (i < TODAS) slots[i] else null,
-            preview = if (i < TODAS) slots[i]?.let { previews[it.pkg] } else null,
-            all = all,
+        val app = if (i < TODAS) slots[i] else null
+        HeroIcon(
+            theme = Themes[i],
+            icon = app?.let { bigIcons[it.pkg] ?: it.icon },
+            fallback = if (i < TODAS) Slots[i].icon else Ic.GRID,
         )
     }
 
@@ -283,59 +292,48 @@ private fun HomeScreen(
     }
 }
 
-/* ======================= Pré-visualização ======================= */
+/* ======================= Ícone em destaque ======================= */
 
-private val PreviewW = 448.dp
-private val PreviewH = 252.dp
+private const val HeroBox = 300f
+
+/** Onde fica o "centro" de cada fundo (lua, anéis, aurora), no palco de 1280 x 720. */
+private val HeroCenter = mapOf(
+    "Aurora" to Offset(980f, 250f),
+    "Anéis" to Offset(960f, 260f),
+    "Lua" to Offset(940f, 220f),
+)
 
 /**
- * Cartão grande, no canto direito, com o aspeto da app em foco:
- * o banner de TV da app (a imagem que o Android TV usa para a apresentar) ou,
- * se ela não tiver, o ícone em grande sobre as cores dela.
+ * O ícone da app em grande, sem moldura, com um brilho da cor dela por trás
+ * e uma sombra suave por baixo, para parecer parte da cena.
  */
 @Composable
-private fun AppPreview(index: Int, app: AppInfo?, preview: Preview?, all: List<AppInfo>) {
-    val theme = Themes[index]
-    val shape = RoundedCornerShape(22.dp)
+private fun HeroIcon(theme: AppTheme, icon: ImageBitmap?, fallback: String) {
     Box(
-        Modifier
-            .size(PreviewW, PreviewH)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(theme.card, theme.bg)))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), shape),
+        Modifier.size(HeroBox.dp).drawBehind {
+            val mid = Offset(size.width / 2, size.height / 2)
+            drawCircle(
+                Brush.radialGradient(
+                    0f to theme.tint.copy(alpha = 0.35f),
+                    0.5f to theme.color.copy(alpha = 0.22f),
+                    1f to Color.Transparent,
+                    center = mid, radius = size.minDimension / 2,
+                ),
+                radius = size.minDimension / 2, center = mid,
+            )
+            val shadow = mid + Offset(0f, 18.dp.toPx())
+            drawCircle(
+                Brush.radialGradient(
+                    0f to Color.Black.copy(alpha = 0.45f), 1f to Color.Transparent,
+                    center = shadow, radius = 90.dp.toPx(),
+                ),
+                radius = 90.dp.toPx(), center = shadow,
+            )
+        },
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            index == TODAS -> Mosaic(all)
-            preview?.banner != null -> Image(preview.banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            app != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val icon = preview?.icon ?: app.icon
-                Image(icon, null, Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)))
-                Spacer(Modifier.height(16.dp))
-                BasicText(app.label, style = textStyle(22, 600, Color.White), maxLines = 1)
-            }
-            else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                LineIcon(Slots[index].icon, 64.dp, Color.White.copy(alpha = 0.8f))
-                Spacer(Modifier.height(16.dp))
-                BasicText("${Slots[index].name} não está instalado", style = textStyle(18, 600, Color.White))
-                Spacer(Modifier.height(6.dp))
-                BasicText("Carrega OK para escolher outra app", style = textStyle(15, 400, InkSoft))
-            }
-        }
-    }
-}
-
-/** Para "Todas": uma grelha com os ícones das primeiras apps instaladas. */
-@Composable
-private fun Mosaic(all: List<AppInfo>) {
-    val icons = all.take(10)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        for (row in icons.chunked(5)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                for (a in row) Image(a.icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
-            }
-        }
-        BasicText("${all.size} apps instaladas", style = textStyle(15, 500, InkSoft))
+        if (icon != null) Image(icon, null, Modifier.size(132.dp))
+        else LineIcon(fallback, 104.dp, Color.White.copy(alpha = 0.9f))
     }
 }
 
