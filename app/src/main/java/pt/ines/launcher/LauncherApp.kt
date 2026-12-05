@@ -178,10 +178,6 @@ private fun HomeScreen(
         value = withContext(Dispatchers.IO) { slots.filterNotNull().associate { it.pkg to repo.preview(it.pkg) } }
     }
 
-    fun runSettings() {
-        if (!repo.runAction(QuickAction.DEFINICOES)) open(Screen.AllApps(Pick.Action(QuickAction.DEFINICOES)))
-    }
-
     Box(Modifier.fillMaxSize()) {
     /* ---- pré-visualização da app em foco ---- */
     Crossfade(
@@ -208,11 +204,6 @@ private fun HomeScreen(
                 Pill("Entradas", accent = tint, onClick = {
                     if (!repo.runAction(QuickAction.HDMI)) open(Screen.AllApps(Pick.Action(QuickAction.HDMI)))
                 })
-                Pill(
-                    "Definições", accent = tint,
-                    onClick = { runSettings() },
-                    onLong = { open(Screen.AllApps(Pick.Action(QuickAction.DEFINICOES))) },
-                )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 LineIcon(Ic.BT, 20.dp, Ink, Modifier.alpha(if (status.bt) 1f else 0.3f))
@@ -280,6 +271,8 @@ private fun HomeScreen(
             }
             val canOpen = sel == TODAS || slots.getOrNull(sel) != null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText("v${BuildConfig.VERSION_NAME}", style = textStyle(12, 500, InkMuted.copy(alpha = 0.5f)))
+                Spacer(Modifier.size(6.dp))
                 Box(Modifier.size(32.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
                     BasicText("OK", style = textStyle(12, 700, Night))
                 }
